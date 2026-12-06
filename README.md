@@ -1,5 +1,7 @@
 # Regicide — browser edition
 
+**Gioca ora:** https://mayday-gaming.github.io/regicide/
+
 Il gioco di carte cooperativo **Regicide** in versione solitario, giocabile da browser.
 Vanilla JavaScript (ES modules), nessuna dipendenza, nessun build step. Grafica interamente in SVG generato da codice, animazioni con Web Animations API e canvas, audio e musica sintetizzati con WebAudio. Tipografia medievale da Google Fonts: UnifrakturCook (titoli gotici), Pirata One (etichette e pulsanti), MedievalSharp (numeri e ranghi delle carte), IM Fell English (testi).
 
