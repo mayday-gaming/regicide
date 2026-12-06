@@ -5,8 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14060f">
 <title>Regicide</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=UnifrakturCook:wght@700&family=Pirata+One&family=MedievalSharp&family=IM+Fell+English:ital@0;1&display=swap">
+<meta name="description" content="Regicide in solitario: abbatti i dodici sovrani del castello con un mazzo di carte.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Regicide">
+<link rel="preload" href="fonts/pirata-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/unifrakturcook-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -48,7 +57,7 @@
       <svg viewBox="0 0 100 100" style="color:var(--H)"><use href="#s-H" fill="currentColor"/></svg><svg viewBox="0 0 100 100" style="color:var(--D)"><use href="#s-D" fill="currentColor"/></svg><svg viewBox="0 0 100 100" style="color:var(--C)"><use href="#s-C" fill="currentColor"/></svg><svg viewBox="0 0 100 100" style="color:var(--S)"><use href="#s-S" fill="currentColor"/></svg>
     </button>
     <button id="jester" title="Il Giullare: butti la mano e peschi 8 carte" aria-label="Giullare"><span class="jl">Giullare</span> <span id="coins"></span></button>
-    <button class="icon" id="mute" aria-label="Musica" aria-pressed="false">♪</button>
+    <button class="icon" id="soundBtn" aria-label="Suoni e vibrazione" aria-expanded="false" aria-controls="settings">♪</button>
     <button class="icon" id="help" aria-label="Il Codice: regole">?</button>
   </header>
 
@@ -69,6 +78,13 @@
   </main>
 
   <aside id="legend" hidden aria-label="Legenda dei semi"></aside>
+  <aside id="settings" hidden aria-label="Suoni e vibrazione">
+    <div class="lg-h"><h3>Suoni</h3><button class="icon" data-close aria-label="Chiudi">×</button></div>
+    <label class="set"><span>Musica</span><input type="range" id="volMusic" min="0" max="100" step="5"><output id="volMusicOut"></output></label>
+    <label class="set"><span>Effetti</span><input type="range" id="volSfx" min="0" max="100" step="5"><output id="volSfxOut"></output></label>
+    <label class="set sw"><span>Vibrazione</span><input type="checkbox" id="vibe"><i aria-hidden="true"></i></label>
+    <p class="note" id="vibeNote" hidden>Questo browser non supporta la vibrazione (su iPhone non è disponibile).</p>
+  </aside>
 
   <footer id="foot">
     <aside id="me">
@@ -87,7 +103,14 @@
     <div id="crowns"></div>
     <h1 class="title">Regicide</h1>
     <p class="tag">Dodici sovrani corrotti siedono sul trono. Solo un mazzo di carte e il tuo ardire li separano dalla rovina.</p>
-    <div class="row"><button class="btn pri" id="go">Entra nel castello</button><button class="btn" id="rulesOpen">Il Codice</button></div>
+    <div class="row">
+      <button class="btn pri" id="resume" hidden>Riprendi la battaglia</button>
+      <button class="btn pri" id="go">Entra nel castello</button>
+      <button class="btn" id="rulesOpen">Il Codice</button>
+    </div>
+    <p class="saved" id="savedInfo" hidden></p>
+    <div class="row install" id="install" hidden><button class="btn ghosty" id="installBtn">Installa come app</button></div>
+    <p class="saved" id="iosHint" hidden>Per giocarla come un’app: Condividi → Aggiungi alla schermata Home.</p>
   </div>
 </div>
 
