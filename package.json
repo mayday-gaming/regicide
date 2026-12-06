@@ -1,0 +1,1 @@
+{"name":"regicide","private":true,"type":"module","scripts":{"start":"npx serve .","test":"node test/simulate.js"}}
