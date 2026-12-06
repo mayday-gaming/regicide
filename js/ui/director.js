@@ -4,10 +4,11 @@
 import { SUIT, title } from '../core/cards.js';
 import * as fx from './fx.js';
 import { jesterSVG } from './art.js';
+import { themeFor } from './audio.js';
 
 const GOLD = ['#ffe9a8', '#fff'];
 
-export const createDirector = ({ view, particles, sound }) => {
+export const createDirector = ({ view, particles, sound, music, haptics }) => {
   const { el } = view;
   const colorsOf = cards => [...new Set(cards.map(c => SUIT[c.suit].color)), ...GOLD];
 
@@ -21,9 +22,18 @@ export const createDirector = ({ view, particles, sound }) => {
 
   return {
     async start({ state, enemy }) {
+      music.theme = themeFor(enemy.rank);
       view.render(state, { animate: true });
       fx.enter(el.enemy);
       fx.banner(el.banner, title(enemy), 'ti sbarra il passo');
+      await fx.wait(1300);
+    },
+
+    async resume({ state, enemy }) {
+      music.theme = themeFor(enemy.rank);
+      view.render(state, { animate: true });
+      fx.enter(el.enemy);
+      fx.banner(el.banner, 'Bentornato', `${title(enemy)} ti attendeva`);
       await fx.wait(1300);
     },
 
@@ -36,6 +46,7 @@ export const createDirector = ({ view, particles, sound }) => {
       sound.play('card');
       await fx.wait(440);
       sound.play('hit');
+      haptics.buzz('strike');
       fx.slash(el.enemy, colorsOf(cards), Math.min(3, cards.length + (damage >= 15 ? 1 : 0)));
       fx.hurt(el.enemy, damage);
       if (damage >= 15) fx.shake(el.mid, 5);
@@ -47,6 +58,7 @@ export const createDirector = ({ view, particles, sound }) => {
 
     async defeat({ state, exact, name }) {
       sound.play('kill');
+      haptics.buzz('kill');
       fx.topple(el.enemy);
       await fx.wait(500);
       fx.seal(el.enemy, exact ? 'Fedele' : 'Deposto');
@@ -62,6 +74,7 @@ export const createDirector = ({ view, particles, sound }) => {
     },
 
     async reveal({ state, enemy }) {
+      music.theme = themeFor(enemy.rank);
       view.render(state, { animate: true });
       fx.enter(el.enemy);
       setTimeout(() => particles.burst(el.enemy, ['#c9a46a', '#8a6a4a', '#fff3c0'], 40), 520);
@@ -73,6 +86,7 @@ export const createDirector = ({ view, particles, sound }) => {
       sound.play('whoosh');
       await fx.strike(el.enemy, el.hand);
       sound.play('hurt');
+      haptics.buzz('hurt');
       fx.flash(el.flash);
       fx.slash(el.hand, ['#ff3355', '#ff8a9b', '#ffd0d7'], 3, { spread: 1.6 });
       fx.shake(el.hand, 12);
@@ -112,6 +126,7 @@ export const createDirector = ({ view, particles, sound }) => {
     async jester({ state }) {
       const confetti = ['#ff4d6a', '#ffb347', '#3fd69a', '#7fa6ff', '#ffe9a8'];
       sound.jingle();
+      haptics.buzz('jester');
       const card = fx.summonJester(el.mid, jesterSVG());
       setTimeout(() => particles.burst(card, confetti, 90), 520);
       await fx.wait(800);
@@ -128,7 +143,7 @@ export const createDirector = ({ view, particles, sound }) => {
 
     async end(payload) {
       view.render(payload.state);
-      sound.play(payload.win ? 'win' : 'lose');
+      payload.win ? music.fanfare() : music.lament();
       if (!payload.win) { fx.flash(el.flash); fx.banner(el.banner, 'Sei caduto', '', 'red'); }
       await fx.wait(payload.win ? 500 : 1500);
       if (payload.win) for (let i = 0; i < 6; i++) setTimeout(() => particles.burst(el.ewrap, ['#e8c46a', '#ff4d6a', '#3fd69a', '#7fa6ff'], 90), i * 250);

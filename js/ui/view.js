@@ -112,10 +112,12 @@ export class View {
         <button class="btn ghosty" data-cmd="yield" title="Cedi il passo" ${busy ? 'disabled' : ''}><span class="long">Cedi il passo</span><span class="short">Passa</span></button>`;
     } else if (s.phase === 'defend') {
       const sum = total(picked), life = total(s.hand);
+      const best = this.#ui.suggestion(), isBest = best.length && best.length === picked.length && picked.every(c => best.includes(c.id));
       status.textContent = `Para! Scarta almeno ${s.need}`;
       preview.innerHTML = life < s.need ? '<span class="bad">La tua mano non basta: chiama il Giullare!</span>'
-        : `<span class="${sum >= s.need ? 'ok' : ''}">Scelte: <b>${sum}</b> su ${s.need}</span>`;
-      acts.innerHTML = `<button class="btn red" data-cmd="defend" ${busy || sum < s.need ? 'disabled' : ''}>Para il colpo</button>`;
+        : `<span class="${sum >= s.need ? 'ok' : ''}">Scelte: <b>${sum}</b> su ${s.need}</span>${isBest ? '<span class="dim">la parata che costa meno</span>' : ''}`;
+      acts.innerHTML = `<button class="btn red" data-cmd="defend" ${busy || sum < s.need ? 'disabled' : ''}>Para il colpo</button>
+        ${life >= s.need && !isBest ? `<button class="btn ghosty" data-cmd="suggest" ${busy ? 'disabled' : ''}>Proposta</button>` : ''}`;
     } else {
       status.textContent = preview.innerHTML = acts.innerHTML = '';
     }
