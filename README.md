@@ -3,7 +3,7 @@
 **Gioca ora:** https://mayday-gaming.github.io/regicide/
 
 Il gioco di carte cooperativo **Regicide** in versione solitario, giocabile da browser.
-Vanilla JavaScript (ES modules), nessuna dipendenza, nessun build step. Grafica interamente in SVG generato da codice, animazioni con Web Animations API e canvas, audio e musica sintetizzati con WebAudio. Tipografia medievale da Google Fonts: UnifrakturCook (titoli gotici), Pirata One (etichette e pulsanti), MedievalSharp (numeri e ranghi delle carte), IM Fell English (testi).
+Vanilla JavaScript (ES modules), nessuna dipendenza, nessun build step. Grafica interamente in SVG generato da codice, animazioni con Web Animations API e canvas, audio e musica sintetizzati con WebAudio. Installabile come app e giocabile offline. Tipografia medievale da Google Fonts: UnifrakturCook (titoli gotici), Pirata One (etichette e pulsanti), MedievalSharp (numeri e ranghi delle carte), IM Fell English (testi).
 
 Su telefono si gioca **solo in orizzontale**: al tocco su "Inizia" il gioco chiede schermo intero e blocca l'orientamento; dove il browser non lo consente (es. iOS Safari) un overlay chiede di ruotare il dispositivo finché non si è in landscape.
 
@@ -15,6 +15,14 @@ npm test           # simula 3000 partite e verifica gli invarianti del motore
 ```
 
 Gli ES modules richiedono un server HTTP: aprire `index.html` da `file://` non funziona.
+
+### Come app (PWA)
+
+Il gioco è installabile: su Android (Chrome) compare **Installa come app** nella schermata iniziale; su iPhone si usa Condividi → **Aggiungi alla schermata Home**. Installato si apre a tutto schermo, senza barre del browser, e funziona **offline**. Su Android il manifest blocca l'orientamento in orizzontale; iOS ignora il blocco, quindi lì resta la schermata «Volgi il telefono».
+
+- `manifest.webmanifest`: nome, icone (anche *maskable*), `display: fullscreen`, `orientation: landscape`.
+- `sw.js`: il service worker mette in cache tutti i file del gioco all'installazione e serve la rete per prima (così ricevi sempre l'ultima versione) con la cache come riserva quando sei offline.
+- `fonts/`: i quattro caratteri medievali sono ospitati nel sito (licenza SIL OFL, testo in `fonts/OFL.txt`), nessuna dipendenza da Google Fonts.
 
 ## Regole (solitario)
 
@@ -50,18 +58,26 @@ Lo schermo è diviso in tre zone, sempre nello stesso ordine di lettura:
 - **Legenda dei semi** (il pulsante ♥♦♣♠ in alto): una pergamena con i quattro poteri, i valori delle carte e la regola delle combo. È viva: il seme a cui il sovrano è immune è barrato e i semi delle carte che hai scelto si illuminano. Resta aperta mentre scegli le carte e si chiude toccando altrove.
 - **Assi e figure** in mano mostrano il proprio valore (1, 10, 15, 20).
 - Il **Giullare** pulsa quando è l'unica salvezza.
+- **Proposta di parata**: quando il sovrano colpisce, le carte che ti fanno perdere meno valore (a parità, meno carte) sono già selezionate. Basta toccare «Para il colpo», oppure cambiare scelta e tornare alla proposta con il pulsante **Proposta**.
+- **Salvataggio automatico**: la battaglia è salvata a ogni mossa sul dispositivo. Se chiudi o ricarichi, la schermata iniziale offre **Riprendi la battaglia** con il sovrano a cui eri arrivato.
+- **Suoni** (♪): volume separato per musica ed effetti e interruttore della vibrazione, ricordati sul dispositivo.
+- **Vibrazione** (Android): leggera quando tocchi una carta e quando colpisci, forte quando vieni colpito, un ritmo trionfale quando abbatti un sovrano e uno saltellante per il Giullare. I browser su iPhone non supportano la vibrazione.
 - **Guida alla prima partita**: sei riflettori spiegano sovrano, carte, legenda dei semi, previsione, vita e Giullare. Si può rivedere dal Codice («Rivedi la guida»). Il fatto di averla già vista resta salvato nel browser.
 
 ## Musica
 
-Un brano originale in **re dorico**, tempo 6/8 su 16 battute, generato in tempo reale (`js/ui/audio.js`):
+Tre temi originali in 6/8, 16 battute ciascuno, generati in tempo reale (`js/ui/audio.js`). Il tema cambia con il rango del sovrano, sempre su una battuta intera così la musica non inciampa:
 
-- **bordone** di tre seghe filtrate (re–la–re) con un filtro che respira lentamente, come una cornamusa lontana;
-- **liuto** arpeggiato: dente di sega con passa-basso che si chiude rapido, l'effetto di una corda pizzicata;
-- **flauto dolce** per la melodia: onda triangolare con attacco morbido e vibrato ritardato;
-- **tamburo a cornice**: colpo grave intonato più uno schiocco di rumore.
+| Sovrani | Tema | Carattere |
+|---|---|---|
+| Fanti | re dorico | flauto dolce, liuto arpeggiato, bordone, tamburo a cornice |
+| Regine | la minore, più lento | voce cantata (sinusoide con vibrato largo), cadenza con la sensibile sol♯ |
+| Re | re misolidio, più veloce | ottone (dente di sega con filtro che si apre all'attacco), tamburi di guerra |
 
-Le note sono programmate in anticipo sull'orologio audio (lookahead scheduler), così il ritmo resta preciso anche se la pagina è impegnata nelle animazioni. Quando il sovrano ti attacca il tamburo si fa più fitto (umore `tense`) e torna calmo dopo la parata. Il pulsante ♪ spegne musica ed effetti.
+- **Bordone** di tre seghe filtrate con un filtro che respira lentamente; al cambio di tema sfuma nel nuovo.
+- Quando il sovrano ti attacca il tamburo si fa più fitto (umore `tense`) e torna calmo dopo la parata.
+- **Vittoria**: fanfara di ottoni su un rullo di tamburo. **Sconfitta**: un lamento discendente del flauto.
+- Musica ed effetti passano da due bus separati, ciascuno con il suo volume. Le note sono programmate in anticipo sull'orologio audio (lookahead scheduler), così il ritmo resta preciso anche durante le animazioni.
 
 ## Architettura
 
@@ -82,10 +98,15 @@ regicide/
 │       ├── director.js   uno script di animazione per evento
 │       ├── view.js       render di uno snapshot nel DOM
 │       ├── fx.js         Facade per FLIP, particelle, fendenti, sigilli, testi
-│       ├── audio.js      contesto audio condiviso, effetti sonori e musica
+│       ├── audio.js      bus musica/effetti, effetti sonori, tre temi, fanfara, lamento
+│       ├── haptics.js    pattern di vibrazione
 │       ├── coach.js      guida a riflettori della prima partita
 │       └── art.js        illustrazioni SVG delle carte
-└── test/simulate.js      test headless del motore
+├── test/simulate.js      test headless del motore
+├── manifest.webmanifest  PWA: installazione, tutto schermo, orizzontale
+├── sw.js                 service worker: gioco offline
+├── fonts/                caratteri medievali (OFL) ospitati nel sito
+└── icons/                icona dell'app (SVG + PNG 180/192/512, maskable)
 ```
 
 ### Flusso
@@ -118,6 +139,7 @@ Il motore non conosce il DOM e la UI non modifica mai il motore: lo stesso `Game
 | **Command** | `main.js` — mappa `commands` + `execute()` | Ogni intento del giocatore è un'azione nominata e protetta; la selezione viene ripristinata se il comando viene rifiutato. |
 | **Strategy** | `powers.js` (poteri dei semi), `director.js` (animazione per evento) | Aggiungere un potere o un effetto significa aggiungere una voce, non modificare un `switch`. |
 | **Observer** | `events.js` | Il dominio pubblica eventi, la presentazione si iscrive: accoppiamento zero. |
+| **Memento** | `game.js` — `restore()` | Lo snapshot emesso a ogni evento è anche il salvataggio: `restore()` lo valida (52 carte, fase coerente) e riprende la partita. |
 | **Factory** | `cards.js` | Creazione centralizzata di carte, mazzi (taverna, castello per rango) e nemici. |
 | **Facade** | `fx.js`, `audio.js` | Un'interfaccia semplice davanti a Web Animations, canvas e WebAudio. |
 | **Composition root** | `main.js` | Le dipendenze sono costruite e iniettate in un solo punto (la View riceve una porta `ui` con `selection`, `busy`, `preview`). |
@@ -138,7 +160,7 @@ Il motore non conosce il DOM e la UI non modifica mai il motore: lo stesso `Game
 
 ### Test
 
-`test/simulate.js` gioca 3000 partite con un bot e, dopo ogni evento, verifica che le 52 carte siano sempre tutte presenti tra mazzo, castello, mano, tavolo, scarti e nemico in campo, oltre ai casi limite della validazione delle combo.
+`test/simulate.js` gioca 3000 partite con un bot (che para usando la stessa proposta mostrata al giocatore) e, dopo ogni evento, verifica che le 52 carte siano sempre tutte presenti tra mazzo, castello, mano, tavolo, scarti e nemico in campo. Controlla inoltre i casi limite delle combo, la scelta della parata più economica e che un salvataggio si ripristini identico mentre uno corrotto venga rifiutato.
 
 ---
 
