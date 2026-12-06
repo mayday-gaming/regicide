@@ -11,8 +11,12 @@ Su telefono si gioca **solo in orizzontale**: al tocco su "Inizia" il gioco chie
 
 ```bash
 npm start          # oppure: python3 -m http.server
-npm test           # simula 3000 partite e verifica gli invarianti del motore
+npm test           # motore: 3000 partite simulate + test unitari
+npm run test:e2e   # browser reale: layout a 7 misure, partita completa, ripresa, annali
+npm run tune       # taratura dei pesi del Consiglio giocando contro sé stesso
 ```
+
+Per l'end-to-end serve Chromium per Playwright: `npm ci && npx playwright install chromium`.
 
 Gli ES modules richiedono un server HTTP: aprire `index.html` da `file://` non funziona.
 
@@ -42,6 +46,7 @@ Il gioco è installabile: su Android (Chrome) compare **Installa come app** nell
 | **Danno esatto** | Se il danno porta la vita esattamente a 0, il sovrano passa dalla tua parte e finisce in cima al mazzo. |
 | **Giullare (Jolly)** | Due volte a partita, nel proprio turno o quando ci si deve difendere: scarta la mano nel cimitero e pesca 8 carte. |
 | **Vittoria** | Oro senza Giullare, argento con uno, bronzo con due. |
+| **Modalità apprendista** | Variante **non ufficiale** per imparare: 3 Giullari invece di 2. La vittoria vale una medaglia verde «da apprendista» e le statistiche restano separate. |
 
 Comandi da tastiera: `Invio` colpisce o para, `P` cede il passo, `J` chiama il Giullare.
 
@@ -59,6 +64,8 @@ Lo schermo è diviso in tre zone, sempre nello stesso ordine di lettura:
 - **Assi e figure** in mano mostrano il proprio valore (1, 10, 15, 20).
 - Il **Giullare** pulsa quando è l'unica salvezza.
 - **Proposta di parata**: quando il sovrano colpisce, le carte che ti fanno perdere meno valore (a parità, meno carte) sono già selezionate. Basta toccare «Para il colpo», oppure cambiare scelta e tornare alla proposta con il pulsante **Proposta**.
+- **Consiglio** (✦): sceglie per te la giocata migliore del turno e spiega il perché in una riga («Colpo esatto: il Fante di Cuori passa dalla tua parte», «♠ riduci il suo colpo a 3, e reggi la risposta»). Se nessuna giocata ti salva, ti indica il Giullare. Scorciatoia da tastiera: `C`.
+- **Annali**: partite concluse, vittorie per medaglia, record di sovrani deposti, colpi esatti, migliore serie di vittorie e il sovrano che ti ha battuto più spesso, separati tra regole ufficiali e modalità apprendista. A fine partita compare il nuovo record o la serie in corso.
 - **Salvataggio automatico**: la battaglia è salvata a ogni mossa sul dispositivo. Se chiudi o ricarichi, la schermata iniziale offre **Riprendi la battaglia** con il sovrano a cui eri arrivato.
 - **Suoni** (♪): volume separato per musica ed effetti e interruttore della vibrazione, ricordati sul dispositivo.
 - **Vibrazione** (Android): leggera quando tocchi una carta e quando colpisci, forte quando vieni colpito, un ritmo trionfale quando abbatti un sovrano e uno saltellante per il Giullare. I browser su iPhone non supportano la vibrazione.
@@ -91,6 +98,9 @@ regicide/
 │   │   ├── cards.js      Factory di carte, mazzi e nemici
 │   │   ├── rules.js      valori e validazione delle giocate (funzioni pure)
 │   │   ├── powers.js     Strategy: un oggetto per potere di seme
+│   │   ├── forecast.js   previsione pura di una giocata (danno, poteri, risposta)
+│   │   ├── advisor.js    Consiglio: valuta ogni giocata lecita e spiega la migliore
+│   │   ├── stats.js      Annali: reducer puro degli eventi in statistiche
 │   │   ├── game.js       macchina a stati + comandi, emette eventi
 │   │   └── events.js     EventBus (Observer)
 │   └── ui/               presentazione
@@ -102,7 +112,11 @@ regicide/
 │       ├── haptics.js    pattern di vibrazione
 │       ├── coach.js      guida a riflettori della prima partita
 │       └── art.js        illustrazioni SVG delle carte
-├── test/simulate.js      test headless del motore
+├── test/
+│   ├── simulate.js       motore: 3000 partite + unità (previsione, consiglio, annali, modalità)
+│   ├── e2e.mjs           browser reale con Playwright
+│   └── tune.mjs          taratura dei pesi del Consiglio
+├── .github/workflows/    CI: test e pubblicazione su Pages
 ├── manifest.webmanifest  PWA: installazione, tutto schermo, orizzontale
 ├── sw.js                 service worker: gioco offline
 ├── fonts/                caratteri medievali (OFL) ospitati nel sito
@@ -139,6 +153,7 @@ Il motore non conosce il DOM e la UI non modifica mai il motore: lo stesso `Game
 | **Command** | `main.js` — mappa `commands` + `execute()` | Ogni intento del giocatore è un'azione nominata e protetta; la selezione viene ripristinata se il comando viene rifiutato. |
 | **Strategy** | `powers.js` (poteri dei semi), `director.js` (animazione per evento) | Aggiungere un potere o un effetto significa aggiungere una voce, non modificare un `switch`. |
 | **Observer** | `events.js` | Il dominio pubblica eventi, la presentazione si iscrive: accoppiamento zero. |
+| **Reducer** | `stats.js` | Gli Annali sono una funzione pura `(statistiche, evento) → statistiche`: facile da testare, nessuno stato nascosto. |
 | **Memento** | `game.js` — `restore()` | Lo snapshot emesso a ogni evento è anche il salvataggio: `restore()` lo valida (52 carte, fase coerente) e riprende la partita. |
 | **Factory** | `cards.js` | Creazione centralizzata di carte, mazzi (taverna, castello per rango) e nemici. |
 | **Facade** | `fx.js`, `audio.js` | Un'interfaccia semplice davanti a Web Animations, canvas e WebAudio. |
@@ -158,9 +173,25 @@ Il motore non conosce il DOM e la UI non modifica mai il motore: lo stesso `Game
 - **Riflesso dorato** che attraversa periodicamente la carta del sovrano (solo CSS).
 - Tutto rispetta `prefers-reduced-motion`: le attese si accorciano e gli effetti vengono saltati.
 
-### Test
+### Il Consiglio
+
+Il consigliere (`advisor.js`) genera tutte le giocate lecite della mano (fino a 255 combinazioni), ne calcola la previsione con la stessa funzione usata dall'interfaccia e assegna un punteggio trasparente: abbattere il sovrano (molto di più con il colpo esatto, meno se sprechi danno), avanzare verso la sua sconfitta, restare con carte sufficienti a parare la risposta (una giocata che ti condanna è scartata), lo scudo guadagnato, le carte pescate e quelle recuperate dal cimitero, meno il valore che spendi.
+
+I pesi sono stati tarati facendo giocare il consigliere contro sé stesso (`npm run tune`, ricerca locale con seme fisso). Su 3000 partite mai viste:
+
+| Giocatore automatico | Sovrani deposti in media | Vittorie |
+|---|---|---|
+| gioca sempre la carta più alta | 4,0 | 0 |
+| segue il Consiglio, pesi iniziali | 8,0 | 31 (1,0%) |
+| segue il Consiglio, pesi tarati | 8,1 | 53 (1,8%) |
+
+Il solitario ufficiale resta molto difficile: il Consiglio è un aiuto per imparare, non una garanzia.
+
+### Test e pubblicazione
 
 `test/simulate.js` gioca 3000 partite con un bot (che para usando la stessa proposta mostrata al giocatore) e, dopo ogni evento, verifica che le 52 carte siano sempre tutte presenti tra mazzo, castello, mano, tavolo, scarti e nemico in campo. Controlla inoltre i casi limite delle combo, la scelta della parata più economica e che un salvataggio si ripristini identico mentre uno corrotto venga rifiutato.
+
+Ogni push su `main` avvia la pipeline di GitHub Actions (`.github/workflows/ci.yml`): test del motore, installazione di Chromium e test end-to-end. Il test end-to-end verifica in un browser reale l'assenza di sovrapposizioni a 7 misure di schermo, gioca una partita intera premendo il Consiglio a ogni turno, ricarica a metà per provare «Riprendi la battaglia» e controlla gli Annali alla fine; gli screenshot vengono allegati all'esecuzione. Solo se tutto passa, il branch `gh-pages` viene aggiornato da `main` e GitHub Pages pubblica la nuova versione.
 
 ---
 
