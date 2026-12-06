@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14060f">
+<title>Regicide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=UnifrakturCook:wght@700&family=Pirata+One&family=MedievalSharp&family=IM+Fell+English:ital@0;1&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="room"></div>
+<canvas id="bg"></canvas>
+<div id="flash"></div>
+<div id="banner" aria-live="polite"></div>
+
+<!-- Shared SVG defs: gradients and suit symbols used by every card -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+  <linearGradient id="gGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b8"/><stop offset=".35" stop-color="#e8c46a"/><stop offset=".65" stop-color="#a8792a"/><stop offset="1" stop-color="#f6d98a"/></linearGradient>
+  <radialGradient id="gFace" cx=".5" cy=".4" r=".8"><stop offset="0" stop-color="#2a1830"/><stop offset=".7" stop-color="#160b1a"/><stop offset="1" stop-color="#0b050d"/></radialGradient>
+  <radialGradient id="gWax" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#e8475d"/><stop offset=".6" stop-color="#9c1027"/><stop offset="1" stop-color="#4f0412"/></radialGradient>
+  <radialGradient id="hH"><stop offset="0" stop-color="#ff4d6a" stop-opacity=".7"/><stop offset="1" stop-color="#ff4d6a" stop-opacity="0"/></radialGradient>
+  <radialGradient id="hD"><stop offset="0" stop-color="#ffb347" stop-opacity=".7"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+  <radialGradient id="hC"><stop offset="0" stop-color="#3fd69a" stop-opacity=".7"/><stop offset="1" stop-color="#3fd69a" stop-opacity="0"/></radialGradient>
+  <radialGradient id="hS"><stop offset="0" stop-color="#7fa6ff" stop-opacity=".7"/><stop offset="1" stop-color="#7fa6ff" stop-opacity="0"/></radialGradient>
+  <linearGradient id="rH" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3213d"/><stop offset="1" stop-color="#3a0614"/></linearGradient>
+  <linearGradient id="rD" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c7741c"/><stop offset="1" stop-color="#3d1a04"/></linearGradient>
+  <linearGradient id="rC" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d8f63"/><stop offset="1" stop-color="#05291c"/></linearGradient>
+  <linearGradient id="rS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d5fc2"/><stop offset="1" stop-color="#0b1538"/></linearGradient>
+  <symbol id="s-H" viewBox="0 0 100 100"><path d="M50 90C20 66 4 49 4 30 4 14 16 4 29 4c10 0 17 6 21 14 4-8 11-14 21-14 13 0 25 10 25 26 0 19-16 36-46 60z"/></symbol>
+  <symbol id="s-D" viewBox="0 0 100 100"><path d="M50 2 86 50 50 98 14 50z"/></symbol>
+  <symbol id="s-S" viewBox="0 0 100 100"><path d="M50 4C35 26 6 40 6 60c0 14 11 22 22 22 9 0 16-5 19-10-1 10-5 18-13 24h32c-8-6-12-14-13-24 3 5 10 10 19 10 11 0 22-8 22-22C94 40 65 26 50 4z"/></symbol>
+  <symbol id="s-C" viewBox="0 0 100 100"><circle cx="50" cy="27" r="21"/><circle cx="26" cy="58" r="21"/><circle cx="74" cy="58" r="21"/><path d="M46 52c0 20-4 34-14 44h36c-10-10-14-24-14-44z"/></symbol>
+  <symbol id="crest" viewBox="0 0 100 100"><path d="M50 4 88 16v34c0 24-17 38-38 46C29 88 12 74 12 50V16z" fill="url(#gGold)"/><path d="M50 12 80 22v28c0 19-13 31-30 38-17-7-30-19-30-38V22z" fill="#5a0f24"/><path d="M34 44 50 30l16 14-16 26z" fill="url(#gGold)" opacity=".9"/></symbol>
+</defs>
+</svg>
+
+<div id="game" hidden>
+  <header id="top">
+    <div class="brand">Regicide</div>
+    <div id="track" aria-label="I dodici sovrani del castello"></div>
+    <div class="ctr" title="Taverna: il mazzo da cui peschi"><span class="pile" id="tavern"></span><b id="nTav">40</b></div>
+    <div class="ctr" title="Cimitero: le carte scartate"><span class="pile dis" id="discard"></span><b id="nDis">0</b></div>
+    <div class="sp"></div>
+    <button id="jester" title="Il Giullare: butti la mano e peschi 8 carte">Giullare <span id="coins"></span></button>
+    <button class="icon" id="mute" aria-label="Musica" aria-pressed="false">♪</button>
+    <button class="icon" id="help" aria-label="Il Codice: regole">?</button>
+  </header>
+
+  <main id="mid">
+    <div id="ewrap"><div id="enemy"></div><div id="table"></div></div>
+    <section id="side">
+      <div class="plate">
+        <div id="ename"></div>
+        <div class="bar foe"><i id="hpGhost"></i><i id="hpBar"></i><span id="hpTxt"></span></div>
+        <div class="chips"><span class="chip atk" id="atk"></span><span class="chip" id="immune"></span></div>
+      </div>
+      <div class="action" id="actside">
+        <div id="status"></div>
+        <div id="preview"></div>
+        <div id="acts"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer id="foot">
+    <aside id="me">
+      <div class="me-h"><svg class="crest"><use href="#crest"/></svg><span>La tua vita</span><b id="lifeTxt">0</b></div>
+      <div class="bar life"><i id="lifeBar"></i><i id="lifeSel"></i><b id="lifeMark"></b></div>
+      <div id="lifeNote"></div>
+    </aside>
+    <div id="hand"></div>
+  </footer>
+</div>
+
+<div id="coach" hidden><div class="spot"></div><div class="tip"></div></div>
+
+<div class="ov" id="start">
+  <div class="panel">
+    <div id="crowns"></div>
+    <h1 class="title">Regicide</h1>
+    <p class="tag">Dodici sovrani corrotti siedono sul trono. Solo un mazzo di carte e il tuo ardire li separano dalla rovina.</p>
+    <div class="row"><button class="btn pri" id="go">Entra nel castello</button><button class="btn" id="rulesOpen">Il Codice</button></div>
+  </div>
+</div>
+
+<div class="ov" id="rules" hidden>
+  <div class="panel rules">
+    <h2>Il Codice del Regicida</h2>
+    <dl>
+      <dt>La tua vita</dt><dd>Non hai punti vita: la tua vita sono le carte che tieni in mano. Il loro valore totale è ciò con cui pari i colpi. Se un fendente supera la tua mano, cadi.</dd>
+      <dt>L'impresa</dt><dd>Abbatti i 12 sovrani del castello, in ordine: 4 Fanti (vita 20, fendente 10), 4 Regine (30, 15), 4 Re (40, 20).</dd>
+      <dt>Il tuo turno</dt><dd>Gioca una carta, oppure più carte uguali con totale fino a 10 (es. 3+3+3), oppure un Asso insieme a un'altra carta. Oppure cedi il passo.</dd>
+      <dt style="color:var(--H)">♥ Guarigione</dt><dd>Rimette carte dal cimitero in fondo al mazzo, tante quanto il valore giocato.</dd>
+      <dt style="color:var(--D)">♦ Rifornimento</dt><dd>Peschi tante carte quanto il valore giocato (al massimo 8 in mano).</dd>
+      <dt style="color:var(--C)">♣ Furia</dt><dd>Il danno inferto raddoppia.</dd>
+      <dt style="color:var(--S)">♠ Scudo</dt><dd>Riduce il fendente del sovrano, per tutto lo scontro.</dd>
+      <dt>Immunità</dt><dd>Ogni sovrano ignora il potere del proprio seme: lo indica l’etichetta «immune» accanto al suo nome.</dd>
+      <dt>La risposta</dt><dd>Se il sovrano sopravvive, colpisce: scarta carte con valore totale pari almeno al suo fendente. J vale 10, Q 15, K 20.</dd>
+      <dt>Colpo esatto</dt><dd>Se porti la sua vita esattamente a zero, il sovrano giura fedeltà e finisce in cima al tuo mazzo.</dd>
+      <dt>Il Giullare</dt><dd>Due volte per partita, nel tuo turno o quando devi parare: scarti la mano e peschi 8 carte nuove. Vittoria d'oro senza Giullare, d'argento con uno, di bronzo con due.</dd>
+    </dl>
+    <div class="row"><button class="btn" id="tour">Rivedi la guida</button><button class="btn pri" id="rulesClose">Ho giurato</button></div>
+  </div>
+</div>
+
+<div class="ov" id="end" hidden>
+  <div class="panel"><div id="endBody"></div><div class="row"><button class="btn pri" id="again">Torna in battaglia</button></div></div>
+</div>
+
+<div class="ov" id="rotate">
+  <div class="panel"><div class="phone"></div><h2 class="title">Volgi il telefono</h2><p class="tag">La battaglia si combatte solo in orizzontale.</p></div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
