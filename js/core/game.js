@@ -4,6 +4,8 @@
 import { createTavern, createCastle, createEnemy, shuffle, title } from './cards.js';
 import { total, isValidPlay, bestDefense, HAND_SIZE, JESTERS } from './rules.js';
 import { POWERS, resolvePowers } from './powers.js';
+import { forecast } from './forecast.js';
+import { advise } from './advisor.js';
 
 export const Phase = Object.freeze({ PLAY: 'play', DEFEND: 'defend', WON: 'won', LOST: 'lost' });
 
@@ -15,6 +17,9 @@ const ALLOWED = {
 
 const TIERS = ['oro', 'argento', 'bronzo'];
 
+// Official rules, or the unofficial apprentice mode with one extra Jester.
+export const MODES = Object.freeze({ official: { jesters: JESTERS }, apprentice: { jesters: JESTERS + 1 } });
+
 export class Game {
   #bus; #rng;
   state = null;
@@ -24,11 +29,13 @@ export class Game {
     this.#rng = rng;
   }
 
-  start() {
+  start({ mode = 'official' } = {}) {
+    const { jesters } = MODES[mode] ?? MODES.official;
     this.state = {
       tavern: createTavern(this.#rng), castle: createCastle(this.#rng),
       hand: [], table: [], discard: [], enemy: null,
-      jesters: JESTERS, defeated: 0, need: 0, phase: Phase.PLAY,
+      mode: MODES[mode] ? mode : 'official', maxJesters: jesters,
+      jesters, defeated: 0, need: 0, phase: Phase.PLAY,
     };
     this.draw(HAND_SIZE);
     this.#reveal();
@@ -43,7 +50,7 @@ export class Game {
       && piles.reduce((n, p) => n + saved[p].length, 1) === 52
       && Number.isInteger(saved.jesters) && Number.isInteger(saved.defeated);
     if (!ok) return false;
-    this.state = structuredClone(saved);
+    this.state = { mode: 'official', maxJesters: JESTERS, ...structuredClone(saved) };
     this.#emit('resume', { enemy: this.state.enemy });
     return true;
   }
@@ -62,18 +69,12 @@ export class Game {
   preview(ids) {
     const cards = this.#pick(ids);
     if (!this.can('play') || !isValidPlay(cards)) return null;
-    const { enemy, hand } = this.state;
-    const powers = resolvePowers(cards, enemy.suit);
-    const active = suit => powers.some(p => p.suit === suit && p.active);
-    const sum = total(cards);
-    const damage = sum * (active('C') ? 2 : 1);
-    const left = enemy.hp - enemy.damage;
-    const counter = Math.max(0, enemy.atk - enemy.shield - (active('S') ? sum : 0));
-    return {
-      total: sum, damage, powers, left,
-      kills: damage >= left, exact: damage === left,
-      counter, handAfter: total(hand) - sum, draws: active('D'),
-    };
+    return forecast(this.state, cards);
+  }
+
+  // Query: the advisor's best play for this turn (ids + reason), or null.
+  advise() {
+    return this.can('play') ? advise(this.state) : null;
   }
 
   // Value of the hand: the player's "life" — what is left to parry with.
@@ -199,7 +200,8 @@ export class Game {
 
   #end(win, reason = '') {
     this.state.phase = win ? Phase.WON : Phase.LOST;
-    this.#emit('end', { win, reason, tier: win ? TIERS[JESTERS - this.state.jesters] : null });
+    const s = this.state, tier = !win ? null : s.mode === 'apprentice' ? 'apprendista' : TIERS[s.maxJesters - s.jesters];
+    this.#emit('end', { win, reason, tier });
   }
 
   #reveal() {

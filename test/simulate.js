@@ -3,6 +3,9 @@
 import { EventBus } from '../js/core/events.js';
 import { Game, Phase } from '../js/core/game.js';
 import { isValidPlay, total, value, bestDefense } from '../js/core/rules.js';
+import { forecast } from '../js/core/forecast.js';
+import { advise, legalPlays } from '../js/core/advisor.js';
+import { record, emptyStats, nemesisOf } from '../js/core/stats.js';
 import assert from 'node:assert/strict';
 
 assert.ok(isValidPlay([{ rank: 1 }, { rank: 9 }]));
@@ -17,6 +20,57 @@ assert.equal(total(bestDefense(hand, 10)), 10);           // 2+3+5 or 11(J=10): 
 assert.equal(bestDefense(hand, 10).length, 1);
 assert.equal(total(bestDefense(hand, 4)), 5);              // 5 alone beats 2+3 on cards, same value
 assert.equal(bestDefense(hand, 100), null);
+
+// forecast: what the UI shows before a play
+const C = (rank, suit) => ({ id: `${rank}${suit}`, rank, suit });
+const duel = (hand, enemy, extra = {}) => ({
+  phase: 'play', hand, tavern: Array.from({ length: 20 }, (_, i) => C(1 + (i % 10), 'H')), discard: [C(2, 'S'), C(3, 'S')],
+  enemy: { id: 'E', rank: 11, suit: 'S', hp: 20, atk: 10, damage: 0, shield: 0, ...enemy }, jesters: 2, ...extra,
+});
+{
+  const f = forecast(duel([C(7, 'C'), C(3, 'H')], {}), [C(7, 'C')]);
+  assert.equal(f.damage, 14); assert.ok(f.double); assert.equal(f.counter, 10); assert.equal(f.handAfter, 3);
+  const g = forecast(duel([C(8, 'S')], {}), [C(8, 'S')]);                 // spade enemy: shield cancelled
+  assert.equal(g.shieldGain, 0); assert.equal(g.counter, 10);
+  const h = forecast(duel([C(6, 'D'), C(2, 'C')], { suit: 'C' }), [C(6, 'D')]);
+  assert.equal(h.drawn, 6); assert.equal(h.damage, 6);
+  const k = forecast(duel([C(10, 'H')], { damage: 10 }), [C(10, 'H')]);
+  assert.ok(k.kills && k.exact);
+}
+
+// advisor: prefers the exact kill, avoids suicidal plays, calls the Jester when doomed
+{
+  assert.equal(legalPlays([C(1, 'H'), C(5, 'S'), C(5, 'D')]).length, 3 + 2 + 1); // singles, ace pairs, 5+5
+  const exact = advise(duel([C(10, 'H'), C(9, 'D'), C(4, 'C')], { damage: 10 }));
+  assert.deepEqual(exact.ids, ['10H']);
+  assert.match(exact.reason, /Colpo esatto/);
+  const careful = advise(duel([C(9, 'C'), C(10, 'D'), C(2, 'H')], { suit: 'H', hp: 40, atk: 20, rank: 13 }));
+  assert.notDeepEqual(careful.ids, ['10D', '9C']);
+  const doomed = advise(duel([C(2, 'H')], { atk: 20, rank: 13, hp: 40, suit: 'H' }, { tavern: [] }));
+  assert.ok(doomed.jester);
+}
+
+// stats: wins, tiers, records, streaks and nemesis per mode
+{
+  let s = emptyStats();
+  const st = (defeated, extra = {}) => ({ state: { mode: 'official', defeated, enemy: { rank: 12, suit: 'H' }, ...extra } });
+  ({ stats: s } = record(s, 'defeat', { ...st(0), exact: true }));
+  let r = record(s, 'end', { ...st(5), win: false }); s = r.stats;
+  assert.ok(r.newBest); assert.equal(s.official.games, 1); assert.deepEqual(nemesisOf(s.official), ['Regina di Cuori', 1]);
+  r = record(s, 'end', { ...st(12), win: true, tier: 'oro' }); s = r.stats;
+  assert.equal(s.official.wins, 1); assert.equal(s.official.tiers.oro, 1); assert.equal(s.official.best, 12); assert.equal(s.official.exact, 1);
+  r = record(s, 'end', { state: { mode: 'apprentice', defeated: 3, enemy: null }, win: false }); s = r.stats;
+  assert.equal(s.apprentice.games, 1); assert.equal(s.official.games, 2);
+}
+
+// apprentice mode: three Jesters, its own tier
+{
+  const g = new Game(new EventBus());
+  g.start({ mode: 'apprentice' });
+  assert.equal(g.state.jesters, 3); assert.equal(g.state.maxJesters, 3);
+  g.start();
+  assert.equal(g.state.jesters, 2); assert.equal(g.state.mode, 'official');
+}
 
 // restore: a snapshot round-trips, garbage is rejected
 {
