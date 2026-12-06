@@ -80,6 +80,21 @@ async function lockLandscape() {
   } catch { /* not allowed here: the rotate overlay still enforces landscape */ }
 }
 
+// Suit legend: opens under the top bar, stays open while you pick cards,
+// closes on its own button, its × or a tap anywhere else.
+function setLegend(open) {
+  const legend = $('legend');
+  legend.hidden = !open;
+  $('suitsBtn').setAttribute('aria-expanded', open);
+  if (open) {
+    const top = $('top').getBoundingClientRect().bottom + 6;
+    legend.style.top = `${top}px`;
+    legend.style.maxHeight = `${Math.max(140, $('foot').getBoundingClientRect().top - top - 6)}px`;
+  }
+  // Only opening needs a render: closing must not rebuild the button being tapped.
+  if (open) view.refresh();
+}
+
 // ── Input bindings ────────────────────────────────────────────
 $('hand').addEventListener('click', e => {
   const card = e.target.closest('[data-k]');
@@ -87,6 +102,11 @@ $('hand').addEventListener('click', e => {
 });
 $('acts').addEventListener('click', e => execute(e.target.closest('[data-cmd]')?.dataset.cmd));
 $('jester').addEventListener('click', () => execute('jester'));
+$('suitsBtn').addEventListener('click', () => setLegend($('legend').hidden));
+$('legend').addEventListener('click', e => { if (e.target.closest('[data-close]')) setLegend(false); });
+document.addEventListener('pointerdown', e => {
+  if (!$('legend').hidden && !e.target.closest('#legend, #suitsBtn, #hand')) setLegend(false);
+});
 $('mute').addEventListener('click', e => {
   const muted = e.currentTarget.getAttribute('aria-pressed') !== 'true';
   e.currentTarget.setAttribute('aria-pressed', muted);

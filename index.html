@@ -44,7 +44,10 @@
     <div class="ctr" title="Taverna: il mazzo da cui peschi"><span class="pile" id="tavern"></span><b id="nTav">40</b></div>
     <div class="ctr" title="Cimitero: le carte scartate"><span class="pile dis" id="discard"></span><b id="nDis">0</b></div>
     <div class="sp"></div>
-    <button id="jester" title="Il Giullare: butti la mano e peschi 8 carte">Giullare <span id="coins"></span></button>
+    <button id="suitsBtn" class="suits-btn" aria-expanded="false" aria-controls="legend" title="Legenda dei semi">
+      <svg viewBox="0 0 100 100" style="color:var(--H)"><use href="#s-H" fill="currentColor"/></svg><svg viewBox="0 0 100 100" style="color:var(--D)"><use href="#s-D" fill="currentColor"/></svg><svg viewBox="0 0 100 100" style="color:var(--C)"><use href="#s-C" fill="currentColor"/></svg><svg viewBox="0 0 100 100" style="color:var(--S)"><use href="#s-S" fill="currentColor"/></svg>
+    </button>
+    <button id="jester" title="Il Giullare: butti la mano e peschi 8 carte" aria-label="Giullare"><span class="jl">Giullare</span> <span id="coins"></span></button>
     <button class="icon" id="mute" aria-label="Musica" aria-pressed="false">♪</button>
     <button class="icon" id="help" aria-label="Il Codice: regole">?</button>
   </header>
@@ -64,6 +67,8 @@
       </div>
     </section>
   </main>
+
+  <aside id="legend" hidden aria-label="Legenda dei semi"></aside>
 
   <footer id="foot">
     <aside id="me">

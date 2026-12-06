@@ -21,9 +21,24 @@ const TONES = {
   card: [700, .06, 'triangle', .05, .5], hit: [170, .32, 'sawtooth', .13, .4], hurt: [80, .4, 'square', .09, .45],
   kill: [440, .7, 'sine', .15, 2], win: [520, 1.2, 'sine', .15, 2], lose: [120, 1.1, 'sawtooth', .1, .4],
   magic: [880, .5, 'sine', .08, 2], shield: [1200, .25, 'triangle', .06, .7],
+  whoosh: [140, .45, 'sawtooth', .05, 3.5],
 };
 
 export class Sound {
+  // Jester's bells: a quick bright arpeggio.
+  jingle() {
+    [1568, 1976, 2349, 2637, 2349, 3136].forEach((f, i) => setTimeout(() => this.bell(f), i * 75));
+  }
+
+  bell(f) {
+    try {
+      const ac = context(), t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(.06, t); g.gain.exponentialRampToValueAtTime(.001, t + .5);
+      o.connect(g).connect(master); o.start(t); o.stop(t + .55);
+    } catch { /* audio unavailable */ }
+  }
+
   play(name) {
     try {
       const ac = context(), [f, d, type, vol, bend] = TONES[name], t = ac.currentTime;

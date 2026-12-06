@@ -3,6 +3,8 @@
 import { SUIT, FACE, title } from '../core/cards.js';
 import { value, total } from '../core/rules.js';
 import { POWERS } from '../core/powers.js';
+
+const LEGEND_ORDER = ['H', 'D', 'C', 'S'];
 import { cardSVG, medalSVG } from './art.js';
 import { flip } from './fx.js';
 
@@ -12,7 +14,7 @@ const icon = suit => `<svg viewBox="0 0 100 100"><use href="#s-${suit}" fill="cu
 const pct = (n, of) => `${Math.max(0, Math.min(100, (n / of) * 100))}%`;
 
 export class View {
-  el = Object.fromEntries(['track', 'tavern', 'discard', 'nTav', 'nDis', 'coins', 'jester', 'ewrap', 'enemy', 'table',
+  el = Object.fromEntries(['track', 'tavern', 'discard', 'nTav', 'nDis', 'coins', 'jester', 'mid', 'ewrap', 'enemy', 'table', 'legend', 'suitsBtn',
     'ename', 'hpBar', 'hpGhost', 'hpTxt', 'atk', 'immune', 'status', 'preview', 'acts',
     'me', 'lifeTxt', 'lifeBar', 'lifeSel', 'lifeMark', 'lifeNote', 'hand', 'flash', 'banner', 'end', 'endBody']
     .map(id => [id, $(id)]));
@@ -21,10 +23,10 @@ export class View {
 
   constructor(ui) { this.#ui = ui; }
 
-  render(state, { animate = false, via = null } = {}) {
+  render(state, { animate = false, via = null, from = this.el.tavern, to = this.el.discard, enterDelay = 0 } = {}) {
     this.state = state;
     const draw = () => this.#draw(state);
-    animate ? flip(draw, { from: this.el.tavern, to: this.el.discard, via }) : draw();
+    animate ? flip(draw, { from, to, via, enterDelay }) : draw();
   }
 
   refresh() { if (this.state) this.#draw(this.state); }
@@ -46,6 +48,20 @@ export class View {
     this.#action(s, picked, forecast, busy);
     this.#life(s, picked);
     this.#hand(s, picked, forecast, busy);
+    this.#legend(s, picked);
+  }
+
+  // The suit legend: live — the enemy's immune suit is struck, the suits you picked glow.
+  #legend(s, picked) {
+    const { legend } = this.el;
+    if (legend.hidden) return;
+    const chosen = new Set(picked.map(c => c.suit)), immune = s.enemy?.suit;
+    legend.innerHTML = `<div class="lg-h"><h3>I semi</h3><button class="icon" data-close aria-label="Chiudi la legenda">×</button></div>
+      <ul>${LEGEND_ORDER.map(k => `<li class="${k === immune ? 'off' : ''}${chosen.has(k) ? ' on' : ''}">
+        <svg viewBox="0 0 100 100" style="color:${SUIT[k].color}"><use href="#s-${k}" fill="currentColor"/></svg>
+        <div><b>${SUIT[k].name} · ${POWERS[k].name}</b><span>${POWERS[k].text}</span></div>${k === immune ? '<em>immune</em>' : ''}</li>`).join('')}</ul>
+      <p class="vals"><span>A <b>1</b></span><span>J <b>10</b></span><span>Q <b>15</b></span><span>K <b>20</b></span></p>
+      <p class="combo">Combo: carte uguali con totale fino a 10, oppure un Asso più una carta. Ogni seme giocato attiva il suo potere.</p>`;
   }
 
   #hud(s, busy) {
@@ -71,7 +87,9 @@ export class View {
       el.immune.innerHTML = `${icon(e.suit)} immune a ${SUIT[e.suit].name}`;
       el.immune.title = `Il potere di ${SUIT[e.suit].name} (${POWERS[e.suit].name}) non ha effetto su di lui`;
     }
-    const left = Math.max(0, e.hp - e.damage);
+    const left = Math.max(0, e.hp - e.damage), cracks = e.damage ? Math.ceil((5 * Math.min(e.damage, e.hp)) / e.hp) : 0;
+    el.enemy.querySelectorAll('.p-crack path').forEach((p, i) => { p.style.strokeDashoffset = i < cracks ? 0 : 1; });
+    el.enemy.classList.toggle('rage', left > 0 && left / e.hp <= .4);
     el.hpBar.style.width = el.hpGhost.style.width = pct(left, e.hp);
     el.hpTxt.textContent = `${left} / ${e.hp}`;
     el.atk.innerHTML = `⚔ ${Math.max(0, e.atk - e.shield)}${e.shield ? ` <small>scudo −${e.shield}</small>` : ''}`;

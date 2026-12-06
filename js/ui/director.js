@@ -3,6 +3,7 @@
 // when the beat is over, so the Sequencer can chain them.
 import { SUIT, title } from '../core/cards.js';
 import * as fx from './fx.js';
+import { jesterSVG } from './art.js';
 
 const GOLD = ['#ffe9a8', '#fff'];
 
@@ -26,14 +27,18 @@ export const createDirector = ({ view, particles, sound }) => {
       await fx.wait(1300);
     },
 
-    async play({ state, cards, damage, effects }) {
+    async play({ state, cards, damage }) {
       const keys = new Set(cards.map(c => c.id));
+      fx.charge(cards.map(c => el.hand.querySelector(`[data-k="${c.id}"]`)), colorsOf(cards)[0]);
+      sound.play('magic');
+      await fx.wait(300);
       view.render(state, { animate: true, via: { keys, el: el.enemy } });
       sound.play('card');
       await fx.wait(440);
       sound.play('hit');
       fx.slash(el.enemy, colorsOf(cards), Math.min(3, cards.length + (damage >= 15 ? 1 : 0)));
-      fx.shake(el.enemy, 6 + Math.min(damage, 20) / 2);
+      fx.hurt(el.enemy, damage);
+      if (damage >= 15) fx.shake(el.mid, 5);
       particles.burst(el.enemy, colorsOf(cards), 30 + damage * 2);
       fx.floatText(el.enemy, `−${damage}`, '#fff', 2.8);
       new Set(cards.map(c => c.suit)).forEach(s => s !== state.enemy.suit && POWER_FX[s]());
@@ -42,6 +47,8 @@ export const createDirector = ({ view, particles, sound }) => {
 
     async defeat({ state, exact, name }) {
       sound.play('kill');
+      fx.topple(el.enemy);
+      await fx.wait(500);
       fx.seal(el.enemy, exact ? 'Fedele' : 'Deposto');
       await fx.wait(820);
       particles.burst(el.enemy, [SUIT[state.enemy.suit].color, ...GOLD], 150);
@@ -63,24 +70,25 @@ export const createDirector = ({ view, particles, sound }) => {
     },
 
     async attack({ state, amount }) {
-      fx.lunge(el.enemy);
-      await fx.wait(240);
+      sound.play('whoosh');
+      await fx.strike(el.enemy, el.hand);
       sound.play('hurt');
       fx.flash(el.flash);
       fx.slash(el.hand, ['#ff3355', '#ff8a9b', '#ffd0d7'], 3, { spread: 1.6 });
       fx.shake(el.hand, 12);
       fx.shake(el.me, 8);
       fx.floatText(el.me, `⚔ ${amount}`, '#ff8a9b', 2);
-      await fx.wait(420);
+      await fx.wait(520);
       view.render(state);
       fx.banner(el.banner, 'Para il colpo!', `scarta carte per almeno ${amount}`, 'red');
       await fx.wait(700);
     },
 
     async blocked({ state }) {
-      fx.lunge(el.enemy);
-      await fx.wait(200);
-      fx.shieldUp(el.enemy);
+      sound.play('whoosh');
+      const impact = fx.strike(el.enemy, el.hand);
+      setTimeout(() => fx.shieldUp(el.enemy), 150);
+      await impact;
       sound.play('shield');
       fx.floatText(el.enemy, 'Respinto!', SUIT.S.color, 1.8);
       view.render(state);
@@ -100,12 +108,22 @@ export const createDirector = ({ view, particles, sound }) => {
       await fx.wait(400);
     },
 
-    async jester({ state, drawn }) {
+    // The Jester tumbles in, swallows your hand, spins, deals 8 new cards and bows out.
+    async jester({ state }) {
+      const confetti = ['#ff4d6a', '#ffb347', '#3fd69a', '#7fa6ff', '#ffe9a8'];
+      sound.jingle();
+      const card = fx.summonJester(el.mid, jesterSVG());
+      setTimeout(() => particles.burst(card, confetti, 90), 520);
+      await fx.wait(800);
       sound.play('magic');
-      fx.banner(el.banner, 'Il Giullare', 'rimescola la sorte');
-      view.render(state, { animate: true });
-      particles.burst(el.hand, ['#e8c46a', '#fff3c0', '#ff4d6a', '#7fa6ff'], 110);
-      await fx.wait(1000);
+      view.render(state, { animate: true, from: card, to: card, enterDelay: 650 });
+      fx.juggle(card);
+      await fx.wait(1250);
+      sound.jingle();
+      fx.dismissJester(card);
+      particles.burst(card, confetti, 140);
+      fx.banner(el.banner, 'Il Giullare', 'la sorte è rimescolata');
+      await fx.wait(900);
     },
 
     async end(payload) {

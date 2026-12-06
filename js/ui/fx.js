@@ -19,10 +19,11 @@ function animate(el, frames, opts = {}) {
 // moved → slides from its old place, new → flies in from `from`,
 // gone → a ghost copy flies to `to`.
 // `via` = { keys, el }: those cards travel through `el` (a strike on the enemy) before landing.
-export function flip(mutate, { from, to, via } = {}) {
+export function flip(mutate, { from, to, via, enterDelay = 0 } = {}) {
   const before = new Map();
+  const box = el => (el.firstElementChild ?? el).getBoundingClientRect();
   document.querySelectorAll('[data-k]').forEach(el =>
-    before.set(el.dataset.k, { rect: el.getBoundingClientRect(), node: el.cloneNode(true) }));
+    before.set(el.dataset.k, { rect: box(el), node: el.cloneNode(true) }));
 
   mutate();
 
@@ -33,7 +34,7 @@ export function flip(mutate, { from, to, via } = {}) {
     `translate(${r.x - last.x}px,${r.y - last.y}px) scale(${r.width / last.width})${extra}`;
 
   document.querySelectorAll('[data-k]').forEach(el => {
-    const key = el.dataset.k, last = el.getBoundingClientRect(), first = before.get(key)?.rect;
+    const key = el.dataset.k, last = box(el), first = before.get(key)?.rect;
     seen.add(key);
     const face = el.firstElementChild;
 
@@ -53,7 +54,7 @@ export function flip(mutate, { from, to, via } = {}) {
     animate(face, [
       { transform: move(origin, last, first ? '' : ' rotate(-30deg)'), opacity: first ? 1 : 0 },
       { transform: 'none', opacity: 1 },
-    ], { duration: first ? 460 : 580, delay: first ? 0 : 60 * stagger++, fill: 'backwards' });
+    ], { duration: first ? 460 : 580, delay: first ? 0 : enterDelay + 60 * stagger++, fill: 'backwards' });
   });
 
   if (!to) return;
@@ -98,6 +99,106 @@ export const dissolve = el => animate(el, [
   { transform: 'scale(1.08) rotate(-2deg)', opacity: 1, filter: 'brightness(2.5) blur(0)', offset: .3 },
   { transform: 'scale(1.3) rotate(6deg)', opacity: 0, filter: 'brightness(4) blur(6px)' },
 ], { duration: 800, fill: 'forwards', easing: 'ease-in' });
+
+// ── Characters: the monarch's portrait is animated part by part ─
+const part = (card, name) => card.querySelector(`.p-${name}`);
+
+// Takes a blow: knocked back in 3D, head snaps, crown wobbles, red flash. Scales with damage.
+export function hurt(card, damage = 10) {
+  const k = Math.min(1.6, .6 + damage / 15);
+  animate(card, [
+    { transform: 'none' },
+    { transform: `perspective(700px) rotateY(${22 * k}deg) rotateZ(${-5 * k}deg) translateX(${-7 * k}%) scale(${1 - .05 * k})`, offset: .14, easing: 'cubic-bezier(.2,.9,.3,1)' },
+    { transform: `perspective(700px) rotateY(${-7 * k}deg) rotateZ(${2 * k}deg) translateX(${2 * k}%)`, offset: .45 },
+    { transform: 'none' },
+  ], { duration: 720 });
+  animate(part(card, 'head'), [
+    { transform: 'none' }, { transform: `rotate(${-16 * k}deg) translate(-2px,-3px)`, offset: .15 },
+    { transform: `rotate(${5 * k}deg)`, offset: .5 }, { transform: 'none' },
+  ], { duration: 760 });
+  animate(part(card, 'crown'), [
+    { transform: 'none' }, { transform: `translate(-2px,${-6 * k}px) rotate(${-14 * k}deg)`, offset: .18 },
+    { transform: `rotate(${8 * k}deg)`, offset: .5 }, { transform: 'rotate(-3deg)', offset: .75 }, { transform: 'none' },
+  ], { duration: 950 });
+  animate(part(card, 'tint'), [{ opacity: .6 }, { opacity: 0 }], { duration: 380, easing: 'ease-out' });
+}
+
+// Attacks: eyes ignite, it rears back, then lunges at the target. Resolves at the moment of impact.
+export async function strike(card, target) {
+  const a = card.getBoundingClientRect(), b = target.getBoundingClientRect();
+  const dx = (b.x + b.width / 2 - (a.x + a.width / 2)) * .3, dy = (b.y + b.height / 2 - (a.y + a.height / 2)) * .3;
+  const stage = card.closest('main');
+  if (stage) { stage.style.zIndex = 6; setTimeout(() => { stage.style.zIndex = ''; }, 950); }
+  animate(part(card, 'eyes'), [{ opacity: 0 }, { opacity: 1, offset: .2 }, { opacity: 1, offset: .8 }, { opacity: 0 }], { duration: 1300 });
+  animate(part(card, 'halo'), [{ transform: 'scale(1)' }, { transform: 'scale(1.35)', offset: .35 }, { transform: 'scale(1)' }], { duration: 1000 });
+  const nod = [{ transform: 'none' }, { transform: 'rotate(8deg) translateY(2px)', offset: .35 }, { transform: 'rotate(-10deg)', offset: .52 }, { transform: 'none' }];
+  animate(part(card, 'head'), nod, { duration: 900 });
+  animate(part(card, 'crown'), nod, { duration: 900 });
+  animate(card, [
+    { transform: 'none', filter: 'brightness(1)' },
+    { transform: 'perspective(700px) translate(-4%,-5%) rotateZ(-5deg) rotateX(8deg) scale(.93)', filter: 'brightness(1.15)', offset: .38, easing: 'cubic-bezier(.6,0,1,.6)' },
+    { transform: `perspective(700px) translate(${dx}px,${dy}px) rotateZ(7deg) scale(1.16)`, filter: 'brightness(1.7)', offset: .52 },
+    { transform: `perspective(700px) translate(${dx * .85}px,${dy * .85}px) rotateZ(5deg) scale(1.12)`, offset: .62 },
+    { transform: 'none', filter: 'brightness(1)' },
+  ], { duration: 900 });
+  await wait(470);
+}
+
+// Defeated: the head drops, the crown tumbles off the card, the halo dies.
+export function topple(card) {
+  animate(part(card, 'crown'), [
+    { transform: 'none', opacity: 1 }, { transform: 'translate(4px,-10px) rotate(-20deg)', offset: .25 },
+    { transform: 'translate(22px,75px) rotate(120deg)', opacity: 1, offset: .85, easing: 'cubic-bezier(.5,0,1,.5)' },
+    { transform: 'translate(24px,71px) rotate(112deg)', opacity: 0 },
+  ], { duration: 900, fill: 'forwards' });
+  animate(part(card, 'head'), [{ transform: 'none' }, { transform: 'rotate(18deg) translateY(4px)' }], { duration: 700, fill: 'forwards', easing: 'cubic-bezier(.5,0,.3,1)' });
+  animate(part(card, 'eyes'), [{ opacity: 0 }, { opacity: 0 }], { duration: 10, fill: 'forwards' });
+  animate(part(card, 'halo'), [{ opacity: 1 }, { opacity: 0 }], { duration: 700, fill: 'forwards' });
+}
+
+// The player's chosen cards gather strength before they fly.
+export function charge(els, color) {
+  els.forEach((el, i) => animate(el?.firstElementChild, [
+    { transform: 'none', filter: 'brightness(1)', transformOrigin: '50% 50%' },
+    { transform: 'translateY(-14%) scale(1.1) rotate(-3deg)', filter: `brightness(1.45) drop-shadow(0 0 12px ${color})`, transformOrigin: '50% 50%' },
+  ], { duration: 260, delay: i * 50, fill: 'forwards', easing: 'cubic-bezier(.3,1.6,.5,1)' }));
+}
+
+// ── The Jester: summoned card that swallows the hand and deals a new one ─
+const AT = 'translate(-50%,-50%)';
+
+export function summonJester(stage, html) {
+  const r = stage.getBoundingClientRect(), d = document.createElement('div');
+  d.className = 'jester-card';
+  d.innerHTML = html;
+  const h = Math.min(r.height * .95, 300);
+  Object.assign(d.style, { left: `${r.x + r.width / 2}px`, top: `${r.y + r.height / 2}px`, height: `${h}px`, width: `${h * .714}px` });
+  document.body.append(d);
+  animate(d, [
+    { transform: `${AT} translateY(-120%) rotate(-220deg) scale(.3)`, opacity: 0 },
+    { transform: `${AT} rotate(14deg) scale(1.12)`, opacity: 1, offset: .65 },
+    { transform: `${AT} rotate(-4deg) scale(.98)`, offset: .82 },
+    { transform: `${AT} rotate(0) scale(1)`, opacity: 1 },
+  ], { duration: 850, fill: 'forwards' });
+  return d;
+}
+
+// Shuffling spin: two turns around its axis, swelling as it works.
+export const juggle = card => animate(card, [
+  { transform: `${AT} perspective(800px) rotateY(0) scale(1)` },
+  { transform: `${AT} perspective(800px) rotateY(360deg) scale(1.12)`, offset: .5 },
+  { transform: `${AT} perspective(800px) rotateY(720deg) scale(1)` },
+], { duration: 1100, fill: 'forwards' });
+
+// A bow, then off it goes in a puff.
+export function dismissJester(card) {
+  const a = animate(card, [
+    { transform: `${AT} rotate(0) scale(1)`, opacity: 1 },
+    { transform: `${AT} translateY(5%) rotate(-10deg) scale(.94)`, opacity: 1, offset: .35 },
+    { transform: `${AT} translateY(-40%) rotate(25deg) scale(.4)`, opacity: 0 },
+  ], { duration: 650, fill: 'forwards' });
+  a ? (a.onfinish = () => card.remove()) : card.remove();
+}
 
 // Overlay an SVG layer on top of an element, removed after `ms`.
 function layer(el, html, cls = 'fxl', ms = 1200) {
