@@ -47,9 +47,10 @@ Lo schermo è diviso in tre zone, sempre nello stesso ordine di lettura:
 
 - **La tua vita** è il valore delle carte in mano: barra verde, segno bianco sul prossimo fendente, rossa quando non reggeresti il colpo. Le carte selezionate appaiono come tratto azzurro, cioè la vita che stai per spendere.
 - **Previsione**: prima di colpire vedi il danno, i poteri attivati (o annullati dall'immunità) e come risponderà il sovrano, con l'avviso se non potrai parare.
+- **Legenda dei semi** (il pulsante ♥♦♣♠ in alto): una pergamena con i quattro poteri, i valori delle carte e la regola delle combo. È viva: il seme a cui il sovrano è immune è barrato e i semi delle carte che hai scelto si illuminano. Resta aperta mentre scegli le carte e si chiude toccando altrove.
 - **Assi e figure** in mano mostrano il proprio valore (1, 10, 15, 20).
 - Il **Giullare** pulsa quando è l'unica salvezza.
-- **Guida alla prima partita**: cinque riflettori spiegano sovrano, carte, previsione, vita e Giullare. Si può rivedere dal Codice («Rivedi la guida»). Il fatto di averla già vista resta salvato nel browser.
+- **Guida alla prima partita**: sei riflettori spiegano sovrano, carte, legenda dei semi, previsione, vita e Giullare. Si può rivedere dal Codice («Rivedi la guida»). Il fatto di averla già vista resta salvato nel browser.
 
 ## Musica
 
@@ -126,6 +127,9 @@ Il motore non conosce il DOM e la UI non modifica mai il motore: lo stesso `Game
 - **FLIP** (First, Last, Invert, Play): prima di ogni render la View misura ogni carta con `data-k`; dopo il render le carte spostate scivolano dalla posizione precedente, quelle nuove volano dalla Taverna con uno stagger, quelle rimosse diventano "fantasmi" che volano nel Cimitero. Con l'opzione `via` le carte giocate attraversano il sovrano (l'impatto) prima di posarsi sul tavolo. Un unico meccanismo copre pesca, colpo, parata, Giullare e riordino della mano.
 - **Web Animations API** per gli effetti one-shot: ingresso del sovrano con rotazione 3D e polvere, fendenti che si disegnano sulla carta (`stroke-dashoffset`), affondo e artigliate sulla tua mano quando attacca, sigillo di ceralacca "Deposto" o "Fedele" alla sconfitta, scudo di picche che si alza, banner gotici, numeri di danno fluttuanti.
 - Le animazioni a più fasi usano una timeline lineare con una curva per ogni segmento, così ogni fase (caricamento, impatto, assestamento) dura esattamente quanto previsto.
+- **Sovrani vivi**: il ritratto è diviso in parti animabili (aureola, corpo, testa, occhi, corona). A riposo respira; colpito subisce un contraccolpo 3D proporzionale al danno, la testa scatta, la corona oscilla e la carta lampeggia di rosso; le **crepe** si disegnano sulla carta man mano che perde vita; sotto il 40% gli occhi covano brace; quando attacca gli occhi si accendono, si carica all'indietro e si scaglia verso la tua mano; deposto, china il capo e la corona rotola giù dalla carta.
+- **Carica**: prima di volare, le carte che giochi si sollevano e si illuminano del colore del loro seme.
+- **Il Giullare**: una carta col buffone dal cappello a sonagli entra roteando tra i coriandoli, inghiotte la tua mano, gira su se stessa due volte, distribuisce le 8 carte nuove, fa l'inchino e sparisce; campanelli sintetizzati accompagnano entrata e uscita.
 - **Firma visiva dei poteri**: ♥ scia di scintille dal Cimitero alla Taverna, ♦ scintille verso la mano, ♠ scudo, ♣ scritta "Furia ×2".
 - **Barra vita a due strati**: la barra rossa scatta subito con una molla, quella dorata "fantasma" la segue in ritardo, così si legge quanto danno è stato inflitto.
 - **Canvas** per le braci di sfondo, le esplosioni di particelle nei colori dei semi e le scie che inseguono un bersaglio.
