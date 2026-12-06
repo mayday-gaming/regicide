@@ -19,22 +19,34 @@ export class View {
     'me', 'lifeTxt', 'lifeBar', 'lifeSel', 'lifeMark', 'lifeNote', 'hand', 'flash', 'banner', 'end', 'endBody']
     .map(id => [id, $(id)]));
   #ui; #enemyId = null;
+  advice = null; // the advisor's last suggestion, shown while the selection matches it
   state = null;
 
   constructor(ui) { this.#ui = ui; }
 
   render(state, { animate = false, via = null, from = this.el.tavern, to = this.el.discard, enterDelay = 0 } = {}) {
     this.state = state;
+    this.advice = null;
     const draw = () => this.#draw(state);
     animate ? flip(draw, { from, to, via, enterDelay }) : draw();
   }
 
   refresh() { if (this.state) this.#draw(this.state); }
 
-  showEnd({ win, reason, tier, state }) {
+  // Disable every control at once, without re-rendering (an animation may be using the DOM).
+  lock() {
+    this.el.acts.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    this.el.jester.disabled = true;
+  }
+
+  showEnd({ win, reason, tier, state, annals }) {
+    const used = (state.maxJesters ?? 2) - state.jesters;
+    const label = tier === 'apprendista' ? 'Vittoria da apprendista' : `Vittoria d'${tier}`;
+    const note = !annals ? '' : annals.newBest && !win ? `<p class="record">Nuovo record: ${state.defeated} sovrani deposti!</p>`
+      : win && annals.streak > 1 ? `<p class="record">${annals.streak} vittorie di fila!</p>` : '';
     this.el.endBody.innerHTML = win
-      ? `${medalSVG(tier)}<h2 class="title">Il regno è salvo</h2><p class="tag">Hai deposto tutti e dodici i sovrani. Vittoria d'${tier} · Giullari chiamati: ${2 - state.jesters}</p>`
-      : `<h2 class="title">Sei caduto</h2><p class="tag">${reason} Sovrani deposti: ${state.defeated} su 12.</p>`;
+      ? `${medalSVG(tier)}<h2 class="title">Il regno è salvo</h2><p class="tag">Hai deposto tutti e dodici i sovrani. ${label} · Giullari chiamati: ${used}</p>${note}`
+      : `<h2 class="title">Sei caduto</h2><p class="tag">${reason} Sovrani deposti: ${state.defeated} su 12.</p>${note}`;
     this.el.end.hidden = false;
   }
 
@@ -69,10 +81,10 @@ export class View {
       `<i class="${i < s.defeated ? 'done' : i === s.defeated && s.enemy ? 'cur' : ''}">${'JQK'[Math.floor(i / 4)]}</i>`).join('');
     this.el.nTav.textContent = s.tavern.length;
     this.el.nDis.textContent = s.discard.length;
-    this.el.coins.innerHTML = [0, 1].map(i => `<span class="coin${i >= s.jesters ? ' used' : ''}"></span>`).join('');
+    this.el.coins.innerHTML = Array.from({ length: s.maxJesters ?? 2 }, (_, i) => `<span class="coin${i >= s.jesters ? ' used' : ''}"></span>`).join('');
     const { jester } = this.el;
     jester.disabled = busy || !s.jesters || !['play', 'defend'].includes(s.phase);
-    jester.classList.toggle('hint', !jester.disabled && (s.phase === 'defend' ? total(s.hand) < s.need : !s.hand.length));
+    jester.classList.toggle('hint', !jester.disabled && (s.phase === 'defend' ? total(s.hand) < s.need : !s.hand.length || Boolean(this.advice?.jester)));
   }
 
   #enemy(e) {
@@ -104,12 +116,16 @@ export class View {
         : !picked.length ? 'Scegli le carte da giocare'
         : !f ? 'Così non si può'
         : f.kills ? 'Colpo mortale!' : `Colpo da ${f.damage}`;
-      preview.innerHTML = !s.hand.length ? '<span class="dim">Cedi il passo o chiama il Giullare.</span>'
+      const advised = this.advice && (this.advice.jester || this.advice.yield
+        || (picked.length === this.advice.ids.length && picked.every(c => this.advice.ids.includes(c.id))));
+      preview.innerHTML = advised ? `<span class="advice">✦ ${this.advice.reason}</span>`
+        : !s.hand.length ? '<span class="dim">Cedi il passo o chiama il Giullare.</span>'
         : !picked.length ? '<span class="dim">Più carte solo se uguali (totale ≤ 10), o un Asso con un’altra.</span>'
         : !f ? '<span class="bad">Carte uguali con totale fino a 10, oppure un Asso più una carta.</span>'
         : this.#forecast(f);
       acts.innerHTML = `<button class="btn pri" data-cmd="play" ${busy || !f ? 'disabled' : ''}>Colpisci!</button>
-        <button class="btn ghosty" data-cmd="yield" title="Cedi il passo" ${busy ? 'disabled' : ''}><span class="long">Cedi il passo</span><span class="short">Passa</span></button>`;
+        <button class="btn ghosty" data-cmd="yield" title="Cedi il passo" ${busy ? 'disabled' : ''}><span class="long">Cedi il passo</span><span class="short">Passa</span></button>
+        <button class="btn ghosty sage" data-cmd="advise" title="Consiglio: la giocata migliore e perché" aria-label="Consiglio" ${busy ? 'disabled' : ''}>✦<span class="long"> Consiglio</span></button>`;
     } else if (s.phase === 'defend') {
       const sum = total(picked), life = total(s.hand);
       const best = this.#ui.suggestion(), isBest = best.length && best.length === picked.length && picked.every(c => best.includes(c.id));

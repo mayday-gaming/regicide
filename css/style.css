@@ -278,3 +278,27 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .saved { margin: .8em 0 0; color: var(--mute); font-style: italic; font-size: clamp(13px,3.6dvh,16px); }
 .install { margin-top: .6em; }
+
+/* ── Advice, annals, apprentice switch ─────────────────── */
+#preview .advice { color: var(--gold); font-style: italic; text-shadow: 0 0 12px rgba(232,196,106,.35); }
+.btn.sage { color: var(--gold); border-color: rgba(232,196,106,.45); }
+.record { margin: -.4em 0 1em; font: 1.2em var(--f-head); color: var(--gold); text-shadow: 0 0 16px rgba(232,196,106,.5); }
+.mode { display: inline-flex; align-items: center; gap: 10px; margin-top: 1em; min-height: 44px; cursor: pointer; font: 1.05em var(--f-head); color: var(--parch); text-align: left; }
+.mode small { display: block; font: italic .78em var(--f-body); color: var(--mute); }
+.mode input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mode i { flex: none; width: 46px; height: 26px; border-radius: 999px; background: #3a2530; position: relative; border: 1px solid rgba(232,196,106,.4); transition: background .25s; }
+.mode i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--parch); transition: transform .25s var(--spring); }
+.mode input:checked + i { background: #22a874; }
+.mode input:checked + i::after { transform: translateX(20px); }
+.mode input:focus-visible + i { outline: 2px solid var(--gold); outline-offset: 2px; }
+.annals table { width: 100%; border-collapse: collapse; margin-bottom: 1em; font-size: .95em; }
+.annals th, .annals td { padding: 6px 8px; border-bottom: 1px solid rgba(90,15,36,.2); text-align: right; font-variant-numeric: tabular-nums; }
+.annals th:first-child, .annals td:first-child { text-align: left; }
+.annals thead th { font: 1em var(--f-head); color: #5a0f24; }
+.annals td:first-child { font-family: var(--f-head); color: #3a0a1c; }
+.annals .empty { font-style: italic; text-align: center; margin: 0 0 1em; }
+@media (max-height: 460px) {
+  .annals th, .annals td { padding: 3px 6px; }
+  .annals.rules { padding: 12px 18px; }
+  .annals.rules h2 { font-size: 1.5em; margin-bottom: .3em; }
+}

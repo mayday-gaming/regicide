@@ -1,11 +1,11 @@
 // Service worker: makes Regicide playable offline.
 // Same-origin files: network first (always the latest version when online),
 // falling back to the cache when offline. Everything is precached on install.
-const CACHE = 'regicide-v1';
+const CACHE = 'regicide-v2';
 const SHELL = [
   './', 'index.html', 'manifest.webmanifest',
   'css/style.css', 'css/fonts.css',
-  'js/main.js', 'js/core/events.js', 'js/core/cards.js', 'js/core/rules.js', 'js/core/powers.js', 'js/core/game.js',
+  'js/main.js', 'js/core/events.js', 'js/core/cards.js', 'js/core/rules.js', 'js/core/powers.js', 'js/core/game.js', 'js/core/forecast.js', 'js/core/advisor.js', 'js/core/stats.js',
   'js/ui/sequencer.js', 'js/ui/director.js', 'js/ui/view.js', 'js/ui/fx.js', 'js/ui/art.js', 'js/ui/audio.js', 'js/ui/coach.js', 'js/ui/haptics.js',
   'fonts/unifrakturcook-latin-700-normal.woff2', 'fonts/pirata-one-latin-400-normal.woff2', 'fonts/medievalsharp-latin-400-normal.woff2',
   'fonts/im-fell-english-latin-400-normal.woff2', 'fonts/im-fell-english-latin-400-italic.woff2',

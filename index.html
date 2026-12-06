@@ -107,8 +107,10 @@
       <button class="btn pri" id="resume" hidden>Riprendi la battaglia</button>
       <button class="btn pri" id="go">Entra nel castello</button>
       <button class="btn" id="rulesOpen">Il Codice</button>
+      <button class="btn" id="annalsOpen">Annali</button>
     </div>
     <p class="saved" id="savedInfo" hidden></p>
+    <label class="mode"><input type="checkbox" id="apprentice"><i aria-hidden="true"></i><span>Modalità apprendista <small>3 Giullari · non ufficiale</small></span></label>
     <div class="row install" id="install" hidden><button class="btn ghosty" id="installBtn">Installa come app</button></div>
     <p class="saved" id="iosHint" hidden>Per giocarla come un’app: Condividi → Aggiungi alla schermata Home.</p>
   </div>
@@ -135,7 +137,15 @@
 </div>
 
 <div class="ov" id="end" hidden>
-  <div class="panel"><div id="endBody"></div><div class="row"><button class="btn pri" id="again">Torna in battaglia</button></div></div>
+  <div class="panel"><div id="endBody"></div><div class="row"><button class="btn pri" id="again">Torna in battaglia</button><button class="btn" id="annalsEnd">Annali</button></div></div>
+</div>
+
+<div class="ov" id="annals" hidden>
+  <div class="panel rules annals">
+    <h2>Gli Annali</h2>
+    <div id="annalsBody"></div>
+    <div class="row"><button class="btn" id="annalsReset">Azzera</button><button class="btn pri" id="annalsClose">Chiudi</button></div>
+  </div>
 </div>
 
 <div class="ov" id="rotate">

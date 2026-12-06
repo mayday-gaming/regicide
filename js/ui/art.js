@@ -70,7 +70,7 @@ export function cardSVG(card) {
     ${center(card)}${corner}<g transform="rotate(180 50 70)">${corner}</g>${card.rank > 10 ? SCARS : ''}</svg>`;
 }
 
-const MEDALS = { oro: ['#fff3b0', '#e8c46a', '#8a5d1c'], argento: ['#ffffff', '#c9d1dc', '#6d7682'], bronzo: ['#ffd2a8', '#c47a3c', '#5e3010'] };
+const MEDALS = { oro: ['#fff3b0', '#e8c46a', '#8a5d1c'], argento: ['#ffffff', '#c9d1dc', '#6d7682'], bronzo: ['#ffd2a8', '#c47a3c', '#5e3010'], apprendista: ['#d8ffe9', '#3fd69a', '#0b5a3c'] };
 
 export const medalSVG = tier => {
   const [a, b, c] = MEDALS[tier];

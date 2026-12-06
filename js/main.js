@@ -2,6 +2,7 @@
 //   input → Command → Game (FSM) → EventBus → Sequencer → Director → View/FX/Audio
 import { EventBus } from './core/events.js';
 import { Game } from './core/game.js';
+import { record, emptyStats, nemesisOf } from './core/stats.js';
 import { View } from './ui/view.js';
 import { Particles } from './ui/fx.js';
 import { Sound, Music, setVolume } from './ui/audio.js';
@@ -39,10 +40,22 @@ const store = {
   clear() { try { localStorage.removeItem(SAVE); } catch { /* private */ } },
 };
 
-// Every domain event becomes one beat of animation; the music follows the danger.
+// Annals: lifetime statistics folded from events, kept on this device.
+const ANNALS = 'regicide.annals.v1';
+let annals = (() => { try { return JSON.parse(localStorage.getItem(ANNALS)) ?? emptyStats(); } catch { return emptyStats(); } })();
+const saveAnnals = () => { try { localStorage.setItem(ANNALS, JSON.stringify(annals)); } catch { /* private */ } };
+
+// Every domain event is saved and recorded at once, then becomes one beat of animation.
 bus.on('*', (type, payload) => {
   ['won', 'lost'].includes(payload.state.phase) ? store.clear() : store.write(payload.state);
   if (type === 'attack') suggestPending = true;
+  if (type === 'defeat' || type === 'end') {
+    const r = record(annals, type, payload);
+    annals = r.stats;
+    saveAnnals();
+    const m = annals[payload.state.mode === 'apprentice' ? 'apprentice' : 'official'];
+    if (type === 'end') payload.annals = { newBest: r.newBest, streak: m.streak };
+  }
 });
 bus.on('*', (type, payload) => sequencer.push(async () => {
   await director[type]?.(payload);
@@ -65,6 +78,14 @@ sequencer.onIdle = async () => {
 // Command pattern: every player intent is a named, guarded command.
 const commands = {
   suggest: () => { suggest(); view.refresh(); return true; },
+  advise: () => {
+    const advice = game.advise();
+    if (!advice) return false;
+    advice.ids.forEach(id => selection.add(id));
+    view.advice = advice;
+    view.refresh();
+    return true;
+  },
   play: ids => game.play(ids),
   yield: () => game.yield(),
   defend: ids => game.defend(ids),
@@ -76,6 +97,7 @@ function execute(name) {
   const ids = [...selection];
   selection.clear();
   if (!commands[name](ids)) { ids.forEach(id => selection.add(id)); view.refresh(); }
+  else if (sequencer.busy) view.lock();
 }
 
 function suggest() {
@@ -101,7 +123,7 @@ function enterGame(begin) {
   begin();
 }
 
-const newGame = () => enterGame(() => { store.clear(); game.start(); });
+const newGame = () => enterGame(() => { store.clear(); game.start({ mode: settings.mode }); });
 
 async function lockLandscape() {
   if (!matchMedia('(pointer: coarse)').matches) return;
@@ -131,7 +153,7 @@ const setLegend = open => setPanel('legend', open);
 
 // Settings: music and effects volume, vibration — remembered on this device.
 const settings = (() => {
-  const base = { music: 80, sfx: 100, vibe: true };
+  const base = { music: 80, sfx: 100, vibe: true, mode: 'official' };
   try { return { ...base, ...JSON.parse(localStorage.getItem('regicide.settings')) }; } catch { return base; }
 })();
 function applySettings() {
@@ -179,6 +201,42 @@ $('tour').addEventListener('click', () => {
   else tourPending = true;
 });
 $('again').addEventListener('click', newGame);
+
+// Apprentice mode switch on the start screen.
+$('apprentice').checked = settings.mode === 'apprentice';
+$('apprentice').addEventListener('change', e => {
+  settings.mode = e.target.checked ? 'apprentice' : 'official';
+  applySettings();
+});
+
+// The Annals overlay: official and apprentice columns side by side.
+function showAnnals() {
+  const rows = [
+    ['Partite concluse', m => m.games],
+    ['Vittorie', m => m.wins],
+    ['· d’oro / d’argento / di bronzo', m => `${m.tiers.oro} / ${m.tiers.argento} / ${m.tiers.bronzo}`],
+    ['Record di sovrani deposti', m => `${m.best} / 12`],
+    ['Sovrani deposti in tutto', m => m.deposed],
+    ['Colpi esatti', m => m.exact],
+    ['Serie di vittorie migliore', m => m.bestStreak],
+    ['Il sovrano più letale', m => { const n = nemesisOf(m); return n ? `${n[0]} (${n[1]})` : '—'; }],
+  ];
+  const { official: o, apprentice: a } = annals;
+  $('annalsBody').innerHTML = !o.games && !a.games && !o.deposed && !a.deposed
+    ? '<p class="empty">Nessuna battaglia ancora narrata. Gli annali si scrivono a ogni partita conclusa.</p>'
+    : `<table><thead><tr><th></th><th>Ufficiale</th><th>Apprendista</th></tr></thead><tbody>${rows.map(([label, get]) =>
+        `<tr><td>${label}</td><td>${get(o)}</td><td>${get(a)}</td></tr>`).join('')}</tbody></table>`;
+  $('annalsReset').textContent = 'Azzera';
+  $('annals').hidden = false;
+}
+for (const id of ['annalsOpen', 'annalsEnd']) $(id).addEventListener('click', showAnnals);
+$('annalsClose').addEventListener('click', () => { $('annals').hidden = true; });
+$('annalsReset').addEventListener('click', e => {
+  if (e.currentTarget.textContent !== 'Conferma azzeramento') { e.currentTarget.textContent = 'Conferma azzeramento'; return; }
+  annals = emptyStats();
+  saveAnnals();
+  showAnnals();
+});
 $('go').addEventListener('click', async () => {
   sound.play('magic');
   await lockLandscape();
@@ -194,7 +252,7 @@ $('resume').addEventListener('click', async () => {
   });
 });
 addEventListener('keydown', e => {
-  const keys = { Enter: game.can('defend') ? 'defend' : 'play', p: 'yield', j: 'jester' };
+  const keys = { Enter: game.can('defend') ? 'defend' : 'play', p: 'yield', j: 'jester', c: 'advise' };
   if (keys[e.key] && $('start').hidden && $('coach').hidden) execute(keys[e.key]);
 });
 
@@ -231,7 +289,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     $('go').textContent = 'Nuova partita';
     $('go').classList.remove('pri');
     $('savedInfo').hidden = false;
-    $('savedInfo').textContent = `Battaglia in corso: sovrano ${saved.defeated + 1} di 12, Giullari rimasti ${saved.jesters}.`;
+    $('savedInfo').textContent = `Battaglia in corso${saved.mode === 'apprentice' ? ' (apprendista)' : ''}: sovrano ${saved.defeated + 1} di 12, Giullari rimasti ${saved.jesters}.`;
   }
 }
 
