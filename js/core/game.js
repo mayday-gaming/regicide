@@ -2,7 +2,7 @@
 // It is synchronous and DOM-free; every transition publishes a domain event
 // carrying an immutable snapshot, so the UI can replay it at its own pace.
 import { createTavern, createCastle, createEnemy, shuffle, title } from './cards.js';
-import { total, isValidPlay, HAND_SIZE, JESTERS } from './rules.js';
+import { total, isValidPlay, bestDefense, HAND_SIZE, JESTERS } from './rules.js';
 import { POWERS, resolvePowers } from './powers.js';
 
 export const Phase = Object.freeze({ PLAY: 'play', DEFEND: 'defend', WON: 'won', LOST: 'lost' });
@@ -33,6 +33,25 @@ export class Game {
     this.draw(HAND_SIZE);
     this.#reveal();
     this.#emit('start', { enemy: this.state.enemy });
+  }
+
+  // Memento: resume a saved snapshot. Rejects anything that is not a coherent game.
+  restore(saved) {
+    const piles = ['tavern', 'castle', 'hand', 'table', 'discard'];
+    const ok = saved && [Phase.PLAY, Phase.DEFEND].includes(saved.phase) && saved.enemy
+      && piles.every(p => Array.isArray(saved[p]))
+      && piles.reduce((n, p) => n + saved[p].length, 1) === 52
+      && Number.isInteger(saved.jesters) && Number.isInteger(saved.defeated);
+    if (!ok) return false;
+    this.state = structuredClone(saved);
+    this.#emit('resume', { enemy: this.state.enemy });
+    return true;
+  }
+
+  // Query: the cheapest parry for the current blow, as card ids.
+  suggestDefense() {
+    if (!this.can('defend')) return [];
+    return bestDefense(this.state.hand, this.state.need)?.map(c => c.id) ?? [];
   }
 
   can(command) {
